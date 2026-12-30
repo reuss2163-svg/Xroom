@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X-Room</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #111; color: #fff; text-align: center; }
+  h1 { margin: 16px 0 8px; }
+  video { width: 100%; max-height: 60vh; background: #000; }
+  button { font-size: 18px; padding: 14px 24px; margin: 12px 6px; border: 0; border-radius: 12px; background: #2f80ed; color: #fff; }
+  button:disabled { background: #555; }
+  #sayac { font-size: 20px; height: 28px; }
+</style>
+</head>
+<body>
+<h1>X-Room</h1>
+<video id="goruntu" autoplay muted playsinline></video>
+<div id="sayac"></div>
+<button id="baslat">15 sn Çek</button>
+<button id="tekrar" disabled>Tekrar Çek</button>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const video = document.getElementById('goruntu');
+const baslat = document.getElementById('baslat');
+const tekrar = document.getElementById('tekrar');
+const sayac = document.getElementById('sayac');
+
+let akis, kayitci, parcalar = [];
+
+async function kameraAc() {
+  akis = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+  video.srcObject = akis;
+  video.muted = true;
+  video.controls = false;
+}
+
+function kaydet() {
+  parcalar = [];
+  kayitci = new MediaRecorder(akis);
+  kayitci.ondataavailable = e => parcalar.push(e.data);
+  kayitci.onstop = () => {
+    const blob = new Blob(parcalar, { type: 'video/webm' });
+    video.srcObject = null;
+    video.src = URL.createObjectURL(blob);
+    video.muted = false;
+    video.controls = true;
+    sayac.textContent = 'Çekildi. Önizleme hazır.';
+    tekrar.disabled = false;
+  };
+  kayitci.start();
+
+  let kalan = 15;
+  sayac.textContent = kalan + ' sn';
+  baslat.disabled = true;
+  const zamanlayici = setInterval(() => {
+    kalan--;
+    sayac.textContent = kalan + ' sn';
+    if (kalan <= 0) {
+      clearInterval(zamanlayici);
+      kayitci.stop();
+    }
+  }, 1000);
+}
+
+baslat.onclick = async () => {
+  if (!akis) await kameraAc();
+  kaydet();
+};
+
+tekrar.onclick = async () => {
+  video.src = '';
+  await kameraAc();
+  baslat.disabled = false;
+  tekrar.disabled = true;
+  sayac.textContent = '';
+};
+
+kameraAc().catch(() => { sayac.textContent = 'Kamera izni gerekli.'; });
+</script>
+</body>
+</html>
